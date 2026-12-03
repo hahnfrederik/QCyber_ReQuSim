@@ -38,6 +38,8 @@ c_line_arg = int(sys.argv[1])
 P_LINK = 0.8
 LENGTH = int(sys.argv[2])
 CUTOFF = float(sys.argv[3])
+if CUTOFF <= 0:
+    CUTOFF = None
 save_dir = sys.argv[4]
 assert save_dir is not None
 g_size = 4
