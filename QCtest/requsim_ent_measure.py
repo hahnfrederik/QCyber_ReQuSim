@@ -20,6 +20,8 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 
+# scenario 1
+
 # two different TCP implementations. One based on graph state basis and on ein the computational basis
 
 # for graph state basis, we switch from computational to graph state basis and then we use the tcp protocol on it
@@ -48,7 +50,7 @@ def construct_dephasing_noise_channel(dephasing_time):
     return NoiseChannel(n_qubits=1, channel_function=dephasing_noise_func)
 
 
-class TCP_graph_protocol_scenario_1(Protocol):
+class Measure_Scenario(Protocol):
 
     def __init__(self, graph, world=None, communication_speed=None):
         if world is not None or communication_speed is not None:
@@ -169,6 +171,7 @@ def run(w_noise, max_iter, graph, params):
     P_LINK = params["P_LINK"]
     LENGTH = params["LENGTH"]
     L_ATT = params["L_ATT"]
+    CUTOFF = params["CUTOFF"]
 
     def state_generation(source):  # source with initial white noise
         state = graph.rho
@@ -205,6 +208,7 @@ def run(w_noise, max_iter, graph, params):
                 [LENGTH * np.cos(radiants[i]), LENGTH * np.sin(radiants[i])]
             ),
             memory_noise=None,
+            memory_cutoff_time=CUTOFF,
         )
         stations += [station]
 
@@ -216,7 +220,7 @@ def run(w_noise, max_iter, graph, params):
         state_generation=state_generation,
     )
 
-    protocol = TCP_graph_protocol_scenario_1(graph)
+    protocol = Measure_Scenario(graph)
     protocol.setup(world=world, communication_speed=C)
 
     current_message = None
@@ -232,6 +236,7 @@ if __name__ == "__main__":
         "LENGTH": 20e3,
         "COMMUNICATION_SPEED": 2e8,
         "L_ATT": 22e3,
+        "CUTOFF": 0.5,
     }
     graph = GraphsReq(
         N=4,
@@ -265,6 +270,11 @@ if __name__ == "__main__":
             "raw_rate",
             "fidelity",
             "fideltiy_std_err",
+            "key_per_time",
+            "key_per_time_std_err",
+            "e_x",
+            "e_z",
+            "vote_rate",
         ],
     )
 
