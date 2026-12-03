@@ -1,3 +1,7 @@
+import faulthandler, sys
+
+faulthandler.enable()
+print(f"[debug] faulthandler enabled, pid={__import__('os').getpid()}", file=sys.stderr)
 from requsim_ent_measure import Measure_Scenario as TCP1, run as run_1
 from requsim_ent_dist_tcp import TCP_Purification as TCP2, run as run_2
 from GraphsReq import GraphsReq
@@ -12,10 +16,10 @@ import sys
 from itertools import product
 import time
 
-
 # P_LINK_LIST = np.logspace(0, -4, num=5, base=np.e)
 # P_LINK_LIST = [0.8]
 # LENGTH_LIST = [1e3, 2e3, 5e3, 10e3, 20e3, 50e3 ,...]
+
 # N_LIST = [4, 6, 8]
 # cutoff_times = [] (protokoll abhängig optimierung für alle möglichen punkte) (repräsentatives Beispiel)
 
@@ -31,8 +35,8 @@ import time
 size_w_noise = 20
 size_mem_noise = 20
 c_line_arg = int(sys.argv[1])
-P_LINK = 0.6
-LENGTH = 1e3
+P_LINK = 0.8
+LENGTH = 60e3
 g_size = 4
 params = {
     "P_LINK": P_LINK,
@@ -52,7 +56,7 @@ mem_noise_list = np.logspace(-3, 1, num=size_mem_noise, base=2)
 w_noise_ind = c_line_arg // size_w_noise
 mem_noise_ind = c_line_arg % size_mem_noise
 # error_list = list(product(white_noise_list, mem_noise_list))
-max_iter = 10
+max_iter = 10000
 
 # w_noise = error_list[c_line_arg][0]
 w_noise = white_noise_list[w_noise_ind]
@@ -175,20 +179,20 @@ print(results_2)
 # db_path = "data/run_test.db"
 
 
-# if c_line_arg%size_w_noise == 0:
-#     con = duckdb.connect()
-#     con.execute("CREATE TABLE result AS SELECT * from results_1")
-#     con.execute(
-#         f"COPY result TO 'data/diffW_scen_1/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
-#     )
-#     con.close()
+if c_line_arg % size_w_noise == 0:
+    con = duckdb.connect()
+    con.execute("CREATE TABLE result AS SELECT * from results_1")
+    con.execute(
+        f"COPY result TO 'data/diffW_scen_1/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
+    )
+    con.close()
 
-# con = duckdb.connect()
-# con.execute("CREATE TABLE result AS SELECT * from results_2")
-# con.execute(
-#     f"COPY result TO 'data/diffW_scen_2/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
-# )
-# con.close()
+con = duckdb.connect()
+con.execute("CREATE TABLE result AS SELECT * from results_2")
+con.execute(
+    f"COPY result TO 'data/diffW_scen_2/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
+)
+con.close()
 # def locked_connect(timeout=300):
 #     lock_fd = open(db_path + ".lock", "w")
 #     deadline = time.time() + timeout
