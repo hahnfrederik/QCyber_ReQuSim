@@ -1,4 +1,4 @@
-import faulthandler, sys
+import faulthandler, sys, os
 
 faulthandler.enable()
 print(f"[debug] faulthandler enabled, pid={__import__('os').getpid()}", file=sys.stderr)
@@ -36,7 +36,10 @@ size_w_noise = 20
 size_mem_noise = 20
 c_line_arg = int(sys.argv[1])
 P_LINK = 0.8
-LENGTH = 60e3
+LENGTH = int(sys.argv[2])
+CUTOFF = float(sys.argv[3])
+save_dir = sys.argv[4]
+assert save_dir is not None
 g_size = 4
 params = {
     "P_LINK": P_LINK,
@@ -178,49 +181,21 @@ print(results_2)
 
 # db_path = "data/run_test.db"
 
+# create directories, if they dont exist
+os.makedirs(f"{save_dir}/scen_1", exist_ok=True)
+os.makedirs(f"{save_dir}/scen_2", exist_ok=True)
 
 if c_line_arg % size_w_noise == 0:
     con = duckdb.connect()
     con.execute("CREATE TABLE result AS SELECT * from results_1")
     con.execute(
-        f"COPY result TO 'data/diffW_scen_1/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
+        f"COPY result TO '{save_dir}/diffW_scen_1/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
     )
     con.close()
 
 con = duckdb.connect()
 con.execute("CREATE TABLE result AS SELECT * from results_2")
 con.execute(
-    f"COPY result TO 'data/diffW_scen_2/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
+    f"COPY result TO '{save_dir}/diffW_scen_2/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
 )
 con.close()
-# def locked_connect(timeout=300):
-#     lock_fd = open(db_path + ".lock", "w")
-#     deadline = time.time() + timeout
-#     delay = 0.05
-#     while True:
-#         try:
-#             fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-#             break
-#         except BlockingIOError:
-#             if time.time() > deadline:
-#                 lock_fd.close()
-#                 raise TimeoutError("Lock timeout")
-#             time.sleep(delay)
-#             delay = min(delay + np.random.uniform() * 0.05, 1)
-#     return lock_fd, duckdb.connect(db_path)
-
-
-# def release(lock_fd, con):
-#     try:
-#         con.close()
-#     finally:
-#         fcntl.flock(lock_fd, fcntl.LOCK_UN)
-#         lock_fd.close()
-
-
-# lock_fd, con = locked_connect()
-# try:
-#     con.execute("INSERT INTO diffW_scen_1 BY NAME SELECT * from results_1")
-#     con.execute("INSERT INTO diffW_scen_2 BY NAME SELECT * from results_2")
-# finally:
-#     release(lock_fd, con)
