@@ -1,5 +1,5 @@
-from requsim_ent_dist_scen_1 import TCP_graph_protocol_scenario_1 as TCP1, run as run_1
-from requsim_ent_dist_scen_2 import TCP_graph_protocol_scenario_2 as TCP2, run as run_2
+from requsim_ent_measure import Measure_Scenario as TCP1, run as run_1
+from requsim_ent_dist_tcp import TCP_Purification as TCP2, run as run_2
 from GraphsReq import GraphsReq
 from requsim.tools.evaluation import standard_graph_state_evaluation
 import numpy as np
@@ -14,9 +14,10 @@ import time
 
 
 # P_LINK_LIST = np.logspace(0, -4, num=5, base=np.e)
-# P_LINK_LIST = [0.6, 0.7, 0.8, 0.85, 0.9]
-# LENGTH_LIST = [1e3, 2e3, 5e3, 10e3, 20e3, 50e3]
+# P_LINK_LIST = [0.8]
+# LENGTH_LIST = [1e3, 2e3, 5e3, 10e3, 20e3, 50e3 ,...]
 # N_LIST = [4, 6, 8]
+# cutoff_times = [] (protokoll abhängig optimierung für alle möglichen punkte) (repräsentatives Beispiel)
 
 
 # c_line_arg = int(sys.argv[1])
@@ -38,6 +39,7 @@ params = {
     "LENGTH": LENGTH,
     "COMMUNICATION_SPEED": 2e8,
     "L_ATT": 22e3,
+    "CUTOFF": None,
 }
 graph = GraphsReq(
     N=g_size,
@@ -47,16 +49,16 @@ graph = GraphsReq(
 
 white_noise_list = np.linspace(0.6, 1, num=size_w_noise)
 mem_noise_list = np.logspace(-3, 1, num=size_mem_noise, base=2)
-w_noise_ind=c_line_arg//size_w_noise
-mem_noise_ind = c_line_arg%size_mem_noise
-#error_list = list(product(white_noise_list, mem_noise_list))
-max_iter = 10000
+w_noise_ind = c_line_arg // size_w_noise
+mem_noise_ind = c_line_arg % size_mem_noise
+# error_list = list(product(white_noise_list, mem_noise_list))
+max_iter = 10
 
-#w_noise = error_list[c_line_arg][0]
+# w_noise = error_list[c_line_arg][0]
 w_noise = white_noise_list[w_noise_ind]
-#mem_noise = error_list[c_line_arg][1]
+# mem_noise = error_list[c_line_arg][1]
 mem_noise = mem_noise_list[mem_noise_ind]
-if c_line_arg%size_w_noise == 0:
+if c_line_arg % size_w_noise == 0:
     raw_data_1 = [
         run_1(
             w_noise=w_noise,
@@ -92,7 +94,7 @@ index = pd.MultiIndex.from_product(
     [[mem_noise], [w_noise]], names=["mem_noise", "white_noise"]
 )
 # index = white_noise_list
-if c_line_arg%size_w_noise == 0:
+if c_line_arg % size_w_noise == 0:
     results_1 = pd.DataFrame(
         data=result_list_1,
         index=[w_noise],
@@ -153,7 +155,7 @@ results_2 = pd.DataFrame(
 #     f"../images/diffW/diffW_size{g_size}_{P_LINK}_{LENGTH/10e3}km.png",
 #     bbox_inches="tight",
 # )
-if c_line_arg%size_w_noise == 0:
+if c_line_arg % size_w_noise == 0:
     results_1 = results_1.reset_index().rename(columns={"index": "white_noise"})
     results_1["P_LINK"] = P_LINK
     results_1["LENGTH"] = LENGTH
@@ -164,28 +166,29 @@ results_2["P_LINK"] = P_LINK
 results_2["LENGTH"] = LENGTH
 results_2["N"] = g_size
 
+print(results_1)
+print(results_2)
 # for multiple processes trying to write database
 
-import fcntl, time
+# import fcntl, time
 
-db_path = "data/run_test.db"
+# db_path = "data/run_test.db"
 
 
+# if c_line_arg%size_w_noise == 0:
+#     con = duckdb.connect()
+#     con.execute("CREATE TABLE result AS SELECT * from results_1")
+#     con.execute(
+#         f"COPY result TO 'data/diffW_scen_1/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
+#     )
+#     con.close()
 
-if c_line_arg%size_w_noise == 0: 
-    con = duckdb.connect()
-    con.execute("CREATE TABLE result AS SELECT * from results_1")
-    con.execute(
-        f"COPY result TO 'data/diffW_scen_1/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
-    )
-    con.close()
-    
-con = duckdb.connect()
-con.execute("CREATE TABLE result AS SELECT * from results_2")
-con.execute(
-    f"COPY result TO 'data/diffW_scen_2/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
-)
-con.close()
+# con = duckdb.connect()
+# con.execute("CREATE TABLE result AS SELECT * from results_2")
+# con.execute(
+#     f"COPY result TO 'data/diffW_scen_2/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
+# )
+# con.close()
 # def locked_connect(timeout=300):
 #     lock_fd = open(db_path + ".lock", "w")
 #     deadline = time.time() + timeout
