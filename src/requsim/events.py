@@ -1060,6 +1060,7 @@ class MeasurementEvent(Event):
         }
 
 
+# -----------------TCP protocol functions -----------------#
 from functools import lru_cache
 
 
@@ -1174,6 +1175,196 @@ class TCP_Purifying_Event_graph(Event):
         output = self.multiqubits[0]
         output.state = (
             mat.H(self.graph.t_matrix) @ np.diag(output_state) @ self.graph.t_matrix
+        )
+        output.is_blocked = True
+        for qbit in output.qubits:
+            qbit.is_blocked = True
+        for multiqubit in self.multiqubits[1:]:
+            for qb in multiqubit.qubits:
+                qb.destroy()
+            multiqubit.destroy()
+
+        if np.random.random() <= p_suc:  # success
+            unblock_event = UnblockEvent(
+                time=self.time + self.communication_time,
+                quantum_objects=[output] + [qbit for qbit in output.qubits],
+            )
+            self.event_queue.add_event(unblock_event)
+            return {"output_multiqubit": output, "is_successful": True}
+
+        else:  # fail
+
+            def destroy_function():
+                output.destroy()
+                for qubit in output.qubits:
+                    qubit.destroy()
+                return {
+                    "destroyed_objects": [output] + [qubit for qubit in output.qubits]
+                }
+
+            destroy_event = GenericEvent(
+                time=self.time + self.communication_time,
+                resolve_function=destroy_function,
+                required_objects=[output],
+                priority=0,
+                ignore_blocked=True,
+            )
+            self.event_queue.add_event(destroy_event)
+            return {"output_multiqubit": output, "is_successful": False}
+
+
+# -------LEP protocol functions----------#
+
+
+@lru_cache(maxsize=None)
+def _mask_k(j, graph, subset):
+    """Spread a bit string on a subset to the whole bitstring.
+
+    Takes an int representing a bit string of length len(myset)
+    and spreads it to a length graph.N bit string with the bits set at the
+    correct places.
+
+    Example: graph.N = 4, myset = (0, 2), j=3 (bitstring "11")
+             will return 10 (bitstring "1010")
+
+    Example: graph.N = 4, myset = (0, 2), j=1 (bitstring "01")
+             will return 2 (bitstring "0010")
+
+    Parameters
+    ----------
+    j : int
+        Representing a bit string of length len(subset).
+    graph : Graph
+        The graph, basically just here for graph.N
+    subset : tuple of ints
+        A subset of vertices of the graph. Ideally use a tuple not a list to
+        allow caching to work.
+
+    Returns
+    -------
+    int
+        Representing a bit string of length graph.N, i.e. `j` spread out over
+        the appropriate positions in the bit string.
+
+    """
+    m = ["0"] * graph.N
+    short_string = format(j, "0" + str(len(subset)) + "b")
+    for bit, idx in zip(short_string, subset):
+        m[idx] = bit
+    long_string = "".join(m)
+    return int(long_string, base=2)
+
+
+def pk(rho, sigma, graph1, graph2, subset):
+    """Perform sub-protocol P_k.
+
+    A sub-protocol of the entanglement purification protocol for all graph
+    states. Implements equation (8) of Phys. Rev. A 74, 052316 (2006)
+    Preprint: https://arxiv.org/abs/quant-ph/0606090
+
+    See docstring of p1 for comment on the iterations and bit strings.
+
+    Parameters
+    ----------
+    rho : np.ndarray
+        Diagonal entries of a density matrix in the graph state basis
+        corresponding to `graph1`. Main input state.
+    sigma : np.ndarray
+        Diagonal entries of a density matrix in the graph state basis
+        corresponding to `graph2`. Auxiliary input state. Make sure it
+        has the same number of qubits as `rho` (expand with unconnected
+        vertices if needed).
+    graph1 : Graph
+        The main graph of the protocol.
+    graph2 : Graph
+        The auxiliary graph for the k-th subset for the k-th sub-protocol P_k.
+        Make sure it has the same number of vertices as `graph1`
+        (expand with unconnected vertices if needed).
+    subset : tuple of ints
+        A subset of vertices, corresponding to the k-th subset.
+
+    Returns
+    -------
+    np.ndarray
+        The output state of the protocol, assuming the purification step was
+        successful.
+
+    """
+    mu = np.zeros(len(rho))
+    other_set = tuple(i for i in range(graph1.N) if i not in subset)
+    for i in range(2**graph1.N):
+        j = i & (_mask_k((1 << len(other_set)) - 1, graph1, other_set))
+        for k in range(2 ** len(other_set)):
+            m = _mask_k(k, graph1, other_set)
+            mu[i] += rho[(i ^ j) ^ m] * sigma[i ^ m]
+    prob = np.sum(mu)
+    return prob, mu / prob
+
+
+class LEP_Purifying_Event_graph(Event):
+
+    def __init__(
+        self,
+        time,
+        multiqubits,
+        graphs,
+        communication_time,
+        error_loc,
+        callback_functions=None,
+    ):
+        self.multiqubits = multiqubits
+        self.graph_1 = graphs[0]
+        self.graph_2 = graphs[1]
+        self.communication_time = communication_time
+        self.error_loc = error_loc
+        super().__init__(
+            time=time,
+            required_objects=self.multiqubits
+            + [qubit for multiqubit in self.multiqubits for qubit in multiqubit.qubits],
+            callback_functions=callback_functions,
+        )
+
+    def __repr__(self):
+        return (
+            self.__class__.__name__
+            + f"(time={self.time}, multiqubits={self.multiqubits}), "
+            + f"communication_time={self.communication_time}, "
+            + f"ccallback_functions={self._callback_functions}"
+        )
+
+    def __str__(self):
+        return (
+            f"{self.__class__.__name__} at time={self.time} using multiqubits "
+            + ", ".join([x.label for x in self.multiqubits])
+            + "."
+        )
+
+    def _main_effect(self):
+        """
+        Resolve the event.
+
+        Perform the LEP algorithm via the graph epp package.
+
+        Returns
+        -------
+        dict
+            the return_dict of this event is updated with this.
+        """
+        for multiqubit in self.multiqubits:
+            multiqubit.update_time()
+        assert len(self.multiqubits) == 2  # should be two copies we purify
+        rho = self.multiqubits[0].state
+        sigma = self.multiqubits[1].state
+        rho = (
+            self.graph_1.t_matrix @ rho @ mat.H(self.graph_1.t_matrix)
+        )  # to graph state basis
+        sigma = self.graph_2.t_matrix @ sigma @ mat.H(self.graph_2.t_matrix)
+        p_suc, output_state = pk(
+            np.diag(rho), np.diag(sigma), self.graph_1, self.graph_2, self.error_loc
+        )
+        output = self.multiqubits[0]
+        output.state = (
+            mat.H(self.graph_1.t_matrix) @ np.diag(output_state) @ self.graph_1.t_matrix
         )
         output.is_blocked = True
         for qbit in output.qubits:
