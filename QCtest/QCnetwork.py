@@ -22,11 +22,11 @@ from requsim.noise import NoiseChannel
 
 C = 2e8  # speed of light
 
-N = 5  # number of users
+N = 4  # number of users
 Candidates = 2
 M = 13
 P_LINK = 0.90
-T_DP = 100e-3
+# T_DP = 100e-3
 L_ATT = 22e3
 LENGTH = 1
 delta = 1
@@ -35,11 +35,11 @@ votes = rng.choice(Candidates, size=N)
 K = int(np.ceil(np.log2(Candidates)))
 P = 9
 speedMeas = 1e-9
-#white noise is 1 no noise, 0 maximum noise
-initial_noise = 0.95
+# white noise is 1 no noise, 0 maximum noise
+initial_noise = 0.987369
 
 # put stations around source in a circle
-radius = 2e3
+# radius = 2e3
 
 # N+1 since we dont want the first and last to overlap
 radiants = np.linspace(0, 2 * np.pi, N + 1)
@@ -182,7 +182,7 @@ for k in range(K):
                         if j == agent:
                             if p == P - 1:
                                 # we also need to check that it all fits
-                                if (rand_bits[j]%2) == int(votes_bin[agent][k]):
+                                if (rand_bits[j] % 2) == int(votes_bin[agent][k]):
                                     inp = (0 + meas_res[j]) % 2
                                 else:
                                     inp = (1 + meas_res[j]) % 2
@@ -216,9 +216,18 @@ import matplotlib.pyplot as plt
 # print(all_ratios[0].shape)
 rates = np.array([r[1] / r[0] for r in all_ratios]).reshape(P, N, N)
 
-#defining some colors
-colors = ["#d4a5ff", "#ff9bff", "#ff8cff", "#ff7bff", "#ff8fb8",
-          "#ff9d85", "#ffa43a", "#ffc000", "#c3d400"]
+# defining some colors
+colors = [
+    "#d4a5ff",
+    "#ff9bff",
+    "#ff8cff",
+    "#ff7bff",
+    "#ff8fb8",
+    "#ff9d85",
+    "#ffa43a",
+    "#ffc000",
+    "#c3d400",
+]
 colors = colors[:P]
 alphas = np.linspace(0.45, 1.0, N)
 
