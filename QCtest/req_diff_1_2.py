@@ -48,7 +48,7 @@ params = {
     "LENGTH": LENGTH,
     "COMMUNICATION_SPEED": 2e8,
     "L_ATT": 22e3,
-    "CUTOFF": None,
+    "CUTOFF": CUTOFF,
 }
 graph = GraphsReq(
     N=g_size,
