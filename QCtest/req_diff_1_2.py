@@ -191,13 +191,13 @@ if c_line_arg % size_w_noise == 0:
     con = duckdb.connect()
     con.execute("CREATE TABLE result AS SELECT * from results_1")
     con.execute(
-        f"COPY result TO '{save_dir}/diffW_scen_1/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
+        f"COPY result TO '{save_dir}/scen_1/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
     )
     con.close()
 
 con = duckdb.connect()
 con.execute("CREATE TABLE result AS SELECT * from results_2")
 con.execute(
-    f"COPY result TO '{save_dir}/diffW_scen_2/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
+    f"COPY result TO '{save_dir}/scen_2/output_{c_line_arg}.parquet' (FORMAT PARQUET)"
 )
 con.close()
